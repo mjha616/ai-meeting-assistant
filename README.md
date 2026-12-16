@@ -2,8 +2,6 @@
 
 A modular, portfolio-ready **AI Meeting Assistant** built with **Streamlit** (frontend) and **FastAPI** (backend). Upload a meeting recording, transcribe it locally with Whisper, generate structured meeting notes, ask grounded questions over the transcript using RAG, and export a clean plain-text (`.txt`) report.
 
-> For step-by-step GitHub publishing instructions and safe disk-cleanup commands, see [instructions.md](instructions.md).
-
 ---
 
 ## Architecture & Data Flow
@@ -52,7 +50,6 @@ Copy-Item .env.example .env
 ```
 - **To use Groq (free tier):** Set `LLM_PROVIDER=groq` and put the `GROQ_API_KEY` inside `.env`.
 - **To run 100% locally with Ollama:** Install Ollama, pull a small model (e.g. `ollama pull qwen2.5:3b`), and set `LLM_PROVIDER=ollama` in `.env` (no API key needed).
-- Never commit `.env` or paste keys into client code, logs, or chat.
 
 ### 3. Run the backend & frontend (two terminals)
 **Terminal 1 — FastAPI backend:**
