@@ -1,0 +1,27 @@
+# Secrets and local environment files (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Runtime temporary uploads & local vector stores
+temp_uploads/
+data/
+exports/
+
+# Personal audio recordings & logs (prevent accidental upload of private meetings)
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.webm
+*.log
