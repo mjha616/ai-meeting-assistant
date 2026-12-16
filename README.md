@@ -46,11 +46,11 @@ uv pip install -r requirements.txt
 ```
 
 ### 2. Configure environment variables
-Copy `.env.example` to `.env` (keep **both** files—`.env` stays local with your key, while `.env.example` stays blank for GitHub):
+Copy `.env.example` to `.env` (keep **both** files—`.env` stays local with the key, while `.env.example` stays blank for GitHub):
 ```powershell
 Copy-Item .env.example .env
 ```
-- **To use Groq (free tier):** Set `LLM_PROVIDER=groq` and put your `GROQ_API_KEY` inside `.env`.
+- **To use Groq (free tier):** Set `LLM_PROVIDER=groq` and put the `GROQ_API_KEY` inside `.env`.
 - **To run 100% locally with Ollama:** Install Ollama, pull a small model (e.g. `ollama pull qwen2.5:3b`), and set `LLM_PROVIDER=ollama` in `.env` (no API key needed).
 - Never commit `.env` or paste keys into client code, logs, or chat.
 
@@ -92,51 +92,5 @@ cd ai-meeting-assistant
 | Embeddings | `all-MiniLM-L6-v2` | **Local CPU** | Free; first run downloads ~87 MB weights. |
 | Vector Store | ChromaDB (`data/chroma/`) | **Local Disk** | Free; persistent per-meeting collections. |
 | Primary LLM (optional) | Groq (`qwen/qwen3.8-27b`) | **External API** | Free tier requires no card today, but enforces strict per-model limits (baseline ~10 RPM, 100 RPD, 8,000 TPM, 200,000 TPD) that **can change at any time**. Per Groq's billing FAQ, upgrading to Groq's paid Developer tier requires an account upgrade and payment method — a free key does not make future use permanently free. |
-| Local LLM Alternative | Ollama (`qwen2.5:3b`) | **Local Machine** | Free, unlimited, and keeps all transcript data on your device. |
+| Local LLM Alternative | Ollama (`qwen2.5:3b`) | **Local Machine** | Free, unlimited, and keeps all transcript data on the device. |
 
-### Privacy & Data Handling
-- **Local only:** Audio files are never sent outside your machine—they are transcribed locally into `temp_uploads/` and deleted immediately in `finally:`. Embeddings and ChromaDB vectors stay in `data/chroma/`.
-- **External API (`LLM_PROVIDER=groq`):** Transcript chunks (during analysis) and retrieved excerpts + questions (during Q&A) are sent to Groq's API over HTTPS. Do **not** upload confidential or regulated recordings while using Groq; switch to `LLM_PROVIDER=ollama` if you require full local privacy.
-
----
-
-## Disk-Space & Cache Guide
-
-Stop both **FastAPI (`uvicorn`)** and **Streamlit** (`Ctrl+C`) before deleting `.venv`, `data\chroma`, or model caches. Full PowerShell cleanup commands and GitHub publishing steps are in [instructions.md](instructions.md).
-
-| Path (Windows) | Contents | Approx. Size (Observed) | Safety Category | What Is Lost | How It Is Recreated |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `ai-meeting-assistant\.venv` | Python 3.12 virtual environment & libraries | ~1,453 MB (~1.45 GB) | Can be deleted; needs re-download/install | Installed Python environment | `uv venv .venv --python 3.12` + `uv pip install -r requirements.txt` |
-| `backend\__pycache__`, `backend\pipeline\__pycache__`, `frontend\__pycache__`, `tests\__pycache__` | Compiled Python bytecode | ~0.15 MB | Safe to delete; automatically recreated | Nothing | Recreated automatically on import |
-| `ai-meeting-assistant\.pytest_cache` | `pytest` run cache | < 0.1 MB | Safe to delete; automatically recreated | Last test cache | Recreated on next `pytest` run |
-| `ai-meeting-assistant\temp_uploads` | Temporary uploaded audio during processing | 0 MB when idle | Do not delete while app is running; confirm empty first | Any active upload mid-request | Created automatically on startup/upload |
-| `ai-meeting-assistant\data\chroma` | Local ChromaDB transcript indexes for RAG | ~0.34 MB (grows per meeting) | Safe to delete; personal/runtime data lost | Stored Q&A vector indexes | Recreated on startup; re-index meetings in UI |
-| `%USERPROFILE%\.cache\huggingface\hub\models--Systran--faster-whisper-base` | Local `faster-whisper` (`base`) weights | ~141 MB | Can be deleted; needs re-download | Offline Whisper `base` model | Auto-downloads on next transcription |
-| `%USERPROFILE%\.cache\huggingface\hub\models--sentence-transformers--all-MiniLM-L6-v2` | Local `all-MiniLM-L6-v2` embedding weights | ~87 MB | Can be deleted; needs re-download | Offline embedding model | Auto-downloads on next indexing run |
-| `%LOCALAPPDATA%\uv\cache` | Shared `uv` global wheel cache | ~4,710 MB (~4.71 GB) | Can be deleted; slows next install | Cached package wheels across `uv` projects | Re-downloaded by `uv` when installing packages (`uv cache clean`) |
-
----
-
-## Deployment Notes (Portfolio Hosting)
-
-To deploy this as two separate services (for example, Streamlit frontend + FastAPI backend on a single VM, Render, Railway, or Hugging Face Spaces — **note that cloud hosting tiers may be free with sleep/CPU limits or paid depending on usage and storage**):
-
-1. **Backend service (`uvicorn`):**
-   - Start command: `uvicorn backend.main:app --host 0.0.0.0 --port 8000`
-   - Health check path: `GET /health`
-   - Environment variables: `LLM_PROVIDER`, `GROQ_API_KEY` (if using Groq), `GROQ_MODEL`, `WHISPER_MODEL=base`, `MAX_AUDIO_SIZE_MB=25`
-   - **Persistent storage:** Mount a persistent volume to `/app/data` if you want ChromaDB Q&A collections (`data/chroma/`) to survive container restarts/redeploys. Ephemeral containers lose indexed meetings on restart.
-   - **CORS:** Leave `CORS_ORIGINS` blank when Streamlit calls FastAPI server-side. Only set `CORS_ORIGINS=https://your-frontend.example` if a browser JavaScript client calls FastAPI directly.
-2. **Frontend service (`streamlit`):**
-   - Start command: `streamlit run frontend/app.py --server.port 8501 --server.address 0.0.0.0`
-   - Environment variable: `BACKEND_URL=https://your-backend-url` (never put `GROQ_API_KEY` on the frontend service).
-
----
-
-## Honest Prototype Limitations (Why This Is Not Yet Production-Grade)
-
-1. **Single-user, in-memory UI state:** Meeting notes and chat history live in Streamlit's browser `session_state`; refreshing the browser clears the current session (there is no user login, database, or multi-tenant access control).
-2. **Synchronous long requests:** Audio transcription and chunked analysis run inside standard HTTP requests. Very long meetings (e.g., 45+ minutes on CPU) can hit HTTP timeouts without a background job queue + worker.
-3. **No automatic vector cleanup policy:** ChromaDB collections in `data/chroma/` remain on disk across meetings unless manually cleared.
-4. **No centralized observability/rate-limiting:** There is no Prometheus/OpenTelemetry metrics pipeline, per-user rate limiter, or automated retry queue.
-5. **Model limitations:** Whisper can mishear accents, jargon, or overlapping speech; LLMs can occasionally misinterpret context despite strict grounding prompts and source citations.
